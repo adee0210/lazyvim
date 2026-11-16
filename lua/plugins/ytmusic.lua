@@ -1,7 +1,8 @@
--- Plugin nghe nhạc YouTube tự viết: C:/Users/admin/nvim-plugins/ytmusic.nvim
+-- Plugin nghe nhạc YouTube tự viết, nằm ngay trong repo config: ./ytmusic.nvim
+-- Cần cài thêm: winget install shinchiro.mpv yt-dlp.yt-dlp
 return {
   {
-    dir = "C:/Users/admin/nvim-plugins/ytmusic.nvim",
+    dir = vim.fn.stdpath("config") .. "/ytmusic.nvim",
     name = "ytmusic.nvim",
     cmd = "YT",
     opts = {
