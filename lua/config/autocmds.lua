@@ -7,6 +7,24 @@
 -- Or remove existing autocmds by their group name (which is prefixed with `lazyvim_` for the defaults)
 -- e.g. vim.api.nvim_del_augroup_by_name("lazyvim_wrap_spell")
 
+-- Tự reload file khi Claude Code sửa trên đĩa (kể cả lúc đang focus terminal Claude,
+-- nơi FocusGained/CursorHold không kích hoạt) -> tránh lưu đè mất bản sửa của Claude
+vim.api.nvim_create_autocmd({ "BufEnter", "CursorHold", "CursorHoldI" }, {
+  group = vim.api.nvim_create_augroup("user_claude_checktime", { clear = true }),
+  callback = function()
+    if vim.o.buftype == "" and vim.fn.getcmdwintype() == "" then
+      vim.cmd("silent! checktime")
+    end
+  end,
+})
+local claude_reload_timer = vim.uv.new_timer()
+claude_reload_timer:start(1500, 1500, vim.schedule_wrap(function()
+  local mode = vim.api.nvim_get_mode().mode
+  if mode:sub(1, 1) ~= "c" and vim.fn.getcmdwintype() == "" then
+    vim.cmd("silent! checktime")
+  end
+end))
+
 -- Tắt kiểm tra chính tả mà LazyVim bật mặc định (giữ lại wrap)
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("user_no_spell", { clear = true }),
