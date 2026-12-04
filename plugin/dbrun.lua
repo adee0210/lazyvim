@@ -81,6 +81,9 @@ vim.api.nvim_create_autocmd("FileType", {
 
 vim.api.nvim_create_user_command("DBSelect", function() pick() end, { desc = "Chọn kết nối DB cho buffer hiện tại" })
 
+-- Wide query results are not "big files": a higher-priority pattern beats snacks.bigfile's catch-all ".*".
+vim.filetype.add({ pattern = { [".*%.dbout"] = { "dbout", { priority = 100 } } } })
+
 -- Result window: 40% of the screen instead of the small preview height.
 vim.api.nvim_create_autocmd("BufWinEnter", {
   pattern = "*.dbout",
