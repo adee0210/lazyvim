@@ -33,3 +33,17 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.opt_local.spell = false
   end,
 })
+
+-- Tự lưu file khi rời Insert mode, khi Neovim mất focus hoặc khi chuyển buffer
+vim.api.nvim_create_autocmd({ "InsertLeave", "FocusLost", "BufLeave" }, {
+  group = vim.api.nvim_create_augroup("user_autosave", { clear = true }),
+  callback = function(args)
+    local bo = vim.bo[args.buf]
+    if bo.modified and bo.modifiable and not bo.readonly and bo.buftype == ""
+      and vim.api.nvim_buf_get_name(args.buf) ~= "" then
+      vim.api.nvim_buf_call(args.buf, function()
+        vim.cmd("silent! update")
+      end)
+    end
+  end,
+})
