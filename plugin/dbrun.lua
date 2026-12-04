@@ -39,8 +39,9 @@ local function pick(cb)
     if not c then return end
     vim.b[buf].db = c.url
     vim.b[buf].db_name = c.name
-    vim.notify("SQL buffer -> " .. c.name)
-    if cb then cb() end
+    vim.notify(cb and ("Đang kết nối " .. c.name .. " và chạy query...") or ("SQL buffer -> " .. c.name))
+    -- Let the picker close and the message paint before the query starts.
+    if cb then vim.schedule(function() vim.cmd("redraw") cb() end) end
   end)
 end
 
