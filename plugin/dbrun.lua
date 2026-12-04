@@ -35,14 +35,17 @@ local function pick(cb)
     return vim.notify("Chưa có kết nối nào (:DBUIAddConnection)", vim.log.levels.WARN)
   end
   local buf = vim.api.nvim_get_current_buf()
-  vim.ui.select(list, { prompt = "Kết nối cho buffer này", format_item = function(c) return c.name end }, function(c)
+  -- The picker takes a moment to open and accept input: say so first, then open it.
+  vim.notify("Đang mở danh sách kết nối, chờ chút...")
+  vim.cmd("redraw")
+  vim.schedule(function() vim.ui.select(list, { prompt = "Kết nối cho buffer này", format_item = function(c) return c.name end }, function(c)
     if not c then return end
     vim.b[buf].db = c.url
     vim.b[buf].db_name = c.name
     vim.notify(cb and ("Đang kết nối " .. c.name .. " và chạy query...") or ("SQL buffer -> " .. c.name))
     -- Let the picker close and the message paint before the query starts.
     if cb then vim.schedule(function() vim.cmd("redraw") cb() end) end
-  end)
+  end) end)
 end
 
 local function with_db(run)
