@@ -95,27 +95,44 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
     vim.schedule(function()
       for _, w in ipairs(vim.fn.win_findbuf(ev.buf)) do
         vim.api.nvim_win_set_height(w, math.max(15, math.floor(vim.o.lines * 0.4)))
+        -- Global 'wrap' would fold wide rows onto several screen lines and break the column grid.
+        vim.wo[w].wrap = false
+        vim.wo[w].cursorline = true
       end
     end)
   end,
 })
 
--- Sticky column header: the result's first line stays in the winbar and follows horizontal scroll.
+-- Sticky column header: the result's header line moves into the winbar (removed from the text,
+-- so it is not shown twice) and follows horizontal scroll. Only for table output: line 2 is "---+---".
+local function take_header(buf)
+  local l = vim.api.nvim_buf_get_lines(buf, 0, 2, false)
+  if #l == 2 and l[2]:match("^%-[-+]*$") then
+    vim.b[buf].dbrun_header = l[1]
+    vim.bo[buf].modifiable = true
+    vim.api.nvim_buf_set_lines(buf, 0, 1, false, {})
+    vim.bo[buf].modified = false
+  end
+end
+
 local function sticky_header(win)
   if not vim.api.nvim_win_is_valid(win) then return end
   local buf = vim.api.nvim_win_get_buf(win)
-  if not vim.api.nvim_buf_get_name(buf):match("%.dbout$") then return end
-  local header = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ""
+  local header = vim.b[buf].dbrun_header
+  if not header or not vim.api.nvim_buf_get_name(buf):match("%.dbout$") then return end
   local info = vim.fn.getwininfo(win)[1]
   local leftcol = vim.api.nvim_win_call(win, vim.fn.winsaveview).leftcol
-  local text = vim.fn.strcharpart(header, leftcol):gsub("%%", "%%%%")
+  -- Cut to the visible width ourselves: an over-long winbar is truncated from the LEFT, shifting every column.
+  local text = vim.fn.strcharpart(header, leftcol, info.width - info.textoff):gsub("%%", "%%%%")
   vim.wo[win].winbar = string.rep(" ", info.textoff) .. "%#Title#" .. text
 end
 
-vim.api.nvim_create_autocmd({ "BufWinEnter", "BufReadPost", "TextChanged" }, {
+vim.api.nvim_create_autocmd({ "BufWinEnter", "BufReadPost" }, {
   pattern = "*.dbout",
   callback = function(ev)
     vim.schedule(function()
+      if not vim.api.nvim_buf_is_valid(ev.buf) then return end
+      if ev.event == "BufReadPost" or not vim.b[ev.buf].dbrun_header then take_header(ev.buf) end
       for _, w in ipairs(vim.fn.win_findbuf(ev.buf)) do sticky_header(w) end
     end)
   end,

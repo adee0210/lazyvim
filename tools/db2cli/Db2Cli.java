@@ -11,6 +11,7 @@ public class Db2Cli {
     static final int MAX_ROWS = 1000, MAX_W = 60;
 
     public static void main(String[] a) throws Exception {
+        System.setProperty("line.separator", "\n");  // Windows "\r\n" shows as ^M in the dbout buffer
         PrintStream out = new PrintStream(new FileOutputStream(FileDescriptor.out), true, "UTF-8");
         String u = a[0].replaceFirst("^db2:(//)?", "");
         String cred = u.contains("@") ? u.substring(0, u.lastIndexOf('@')) : "";
@@ -108,7 +109,8 @@ public class Db2Cli {
             String[] v = new String[n];
             for (int i = 0; i < n; i++) {
                 String x = r.getString(i + 1);
-                x = x == null ? "NULL" : x.replaceAll("[\\r\\n\\t]+", " ");
+                // NFC: decomposed Vietnamese (base + combining mark) would count 2 chars but show as 1 column.
+                x = x == null ? "NULL" : java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFC).replaceAll("[\\r\\n\\t]+", " ");
                 v[i] = x.length() > MAX_W ? x.substring(0, MAX_W - 1) + "~" : x;
             }
             rows.add(v);
