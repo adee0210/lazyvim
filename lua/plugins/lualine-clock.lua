@@ -1,15 +1,18 @@
 -- Weekday + date + clock with seconds (LazyVim default shows only %R = HH:MM),
--- plus the Windows input language (ENG/VIE, as on the taskbar) from a small background watcher.
--- UniKey is not covered: it keeps its V/E mode in memory only (its registry value changes on exit).
+-- plus the typing mode from a small background watcher (tools/inputlang.ps1):
+-- UniKey V/E when UniKey runs, else the Windows input language (ENG/VIE, as on the taskbar).
 local lang = ""
 if vim.fn.has("win32") == 1 then
   local script = vim.fn.stdpath("config") .. "/tools/inputlang.ps1"
   vim.fn.jobstart({ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, tostring(vim.fn.getpid()) }, {
     on_stdout = function(_, data)
       for i = #data, 1, -1 do
-        local id = data[i]:match("^%s*(%x%x%x%x)")
-        if id then
-          lang = ({ ["042A"] = "VIE", ["0409"] = "ENG", ["0809"] = "ENG" })[id:upper()] or id
+        local kind, v = data[i]:match("^%s*(%u%u):(%x+)")
+        if kind == "UK" then
+          lang = v == "1" and "VIE" or "ENG"
+          return
+        elseif kind == "WL" then
+          lang = ({ ["042A"] = "VIE", ["0409"] = "ENG", ["0809"] = "ENG" })[v:upper()] or v
           return
         end
       end
