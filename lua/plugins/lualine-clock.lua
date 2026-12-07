@@ -6,6 +6,10 @@ if vim.fn.has("win32") == 1 then
   local script = vim.fn.stdpath("config") .. "/tools/inputlang.ps1"
   vim.fn.jobstart({ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, tostring(vim.fn.getpid()) }, {
     on_stdout = function(_, data)
+      local before = lang
+      vim.schedule(function()
+        if lang ~= before then pcall(function() require("lualine").refresh() end) end  -- show it now, not at the next tick
+      end)
       for i = #data, 1, -1 do
         local kind, v = data[i]:match("^%s*(%u%u):(%x+)")
         if kind == "UK" then

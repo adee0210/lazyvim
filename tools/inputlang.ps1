@@ -16,15 +16,26 @@ public static class InputLang {
   // memory; another UniKey version needs a new scan, and the code falls back to the Windows language.
   const long UK_FLAG = 0x1DC950;
   const string UK_VERSION = "4.6.2.0";
-  public static string Current() {
+  // UniKey process handle + flag address, found once and reused (polled every 100 ms).
+  static IntPtr ukHandle = IntPtr.Zero; static long ukAddr; static int ukPid;
+  static bool FindUniKey() {
     foreach (var p in Process.GetProcessesByName("UniKeyNT")) {
       try {
         if (p.MainModule.FileVersionInfo.FileVersion != UK_VERSION) continue;
-        var h = OpenProcess(0x0410, false, p.Id); var b = new byte[1]; IntPtr r;
-        bool ok = ReadProcessMemory(h, new IntPtr(p.MainModule.BaseAddress.ToInt64() + UK_FLAG), b, new IntPtr(1), out r);
-        CloseHandle(h);
-        if (ok && b[0] <= 1) return "UK:" + b[0];
+        ukHandle = OpenProcess(0x0410, false, p.Id); ukPid = p.Id;
+        ukAddr = p.MainModule.BaseAddress.ToInt64() + UK_FLAG;
+        return true;
       } catch { }
+    }
+    return false;
+  }
+  static int ticks;
+  public static string Current() {
+    if (ukHandle == IntPtr.Zero && ticks++ % 50 == 0) FindUniKey();  // look for UniKey every ~5 s
+    if (ukHandle != IntPtr.Zero) {
+      var b = new byte[1]; IntPtr r;
+      if (ReadProcessMemory(ukHandle, new IntPtr(ukAddr), b, new IntPtr(1), out r) && b[0] <= 1) return "UK:" + b[0];
+      CloseHandle(ukHandle); ukHandle = IntPtr.Zero;  // UniKey exited
     }
     int id = (int)((long)GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero)) & 0xFFFF);
     return id == 0 ? null : "WL:" + id.ToString("X4");
@@ -35,5 +46,5 @@ $last = ""
 while (-not $ParentPid -or (Get-Process -Id $ParentPid -ErrorAction SilentlyContinue)) {
   $cur = [InputLang]::Current()
   if ($cur -and $cur -ne $last) { [Console]::Out.WriteLine($cur); [Console]::Out.Flush(); $last = $cur }
-  Start-Sleep -Milliseconds 500
+  Start-Sleep -Milliseconds 100
 }
