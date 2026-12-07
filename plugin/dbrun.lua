@@ -99,3 +99,30 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
     end)
   end,
 })
+
+-- Sticky column header: the result's first line stays in the winbar and follows horizontal scroll.
+local function sticky_header(win)
+  if not vim.api.nvim_win_is_valid(win) then return end
+  local buf = vim.api.nvim_win_get_buf(win)
+  if not vim.api.nvim_buf_get_name(buf):match("%.dbout$") then return end
+  local header = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ""
+  local info = vim.fn.getwininfo(win)[1]
+  local leftcol = vim.api.nvim_win_call(win, vim.fn.winsaveview).leftcol
+  local text = vim.fn.strcharpart(header, leftcol):gsub("%%", "%%%%")
+  vim.wo[win].winbar = string.rep(" ", info.textoff) .. "%#Title#" .. text
+end
+
+vim.api.nvim_create_autocmd({ "BufWinEnter", "BufReadPost", "TextChanged" }, {
+  pattern = "*.dbout",
+  callback = function(ev)
+    vim.schedule(function()
+      for _, w in ipairs(vim.fn.win_findbuf(ev.buf)) do sticky_header(w) end
+    end)
+  end,
+})
+
+vim.api.nvim_create_autocmd("WinScrolled", {
+  callback = function()
+    for _, w in ipairs(vim.api.nvim_tabpage_list_wins(0)) do sticky_header(w) end
+  end,
+})
